@@ -8,7 +8,7 @@ from cogs._style import load, panel
 def welcome_card(member: discord.Member):
     config = load("config.json")
     text = config["welcome_text"].replace("{user}", member.mention)
-    return panel("Новый участник", text, "welcome.jpg")
+    return panel("welcome.jpg", "## Новый участник", None, text)
 
 
 class Welcome(commands.Cog):
@@ -19,8 +19,8 @@ class Welcome(commands.Cog):
         config = load("config.json")
         channel = member.guild.get_channel(config["welcome_channel_id"])
         if channel:
-            embed, file = welcome_card(member)
-            await channel.send(content=member.mention, embed=embed, file=file)
+            view, file = welcome_card(member)
+            await channel.send(view=view, file=file)
         role = member.guild.get_role(config["auto_role_id"])
         if role:
             await member.add_roles(role, reason="Автовыдача новичку")
@@ -28,8 +28,8 @@ class Welcome(commands.Cog):
     @app_commands.command(name="welcome_test", description="Показать приветствие")
     @app_commands.default_permissions(administrator=True)
     async def welcome_test(self, interaction: discord.Interaction):
-        embed, file = welcome_card(interaction.user)
-        await interaction.response.send_message(embed=embed, file=file, ephemeral=True)
+        view, file = welcome_card(interaction.user)
+        await interaction.response.send_message(view=view, file=file, ephemeral=True)
 
 
 async def setup(bot: commands.Bot):

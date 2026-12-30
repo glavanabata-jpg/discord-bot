@@ -11,9 +11,44 @@ def load(name):
     return json.loads((BASE_DIR / name).read_text(encoding="utf-8-sig"))
 
 
-def panel(title, text, image):
-    """Карточка с картинкой. Возвращает embed и файл, отправлять нужно вместе."""
-    color = discord.Color.from_str(load("config.json")["color"])
-    embed = discord.Embed(title=title, description=text, color=color)
-    embed.set_image(url=f"attachment://{image}")
-    return embed, discord.File(BASE_DIR / "assets" / image, filename=image)
+COINS = {"MUTE-COIN": "mutecoin", "GOLD COIN": "goldcoin"}
+EMOJI = {}  # смайлики монет, заполняется при запуске
+busy = set()  # защита от двойной выдачи при быстрых нажатиях
+
+
+def coin(currency: str):
+    return EMOJI.get(currency, "🪙")
+
+
+async def load_emojis(bot):
+    """Один раз загружает картинки монет как смайлики бота."""
+    try:
+        existing = {e.name: e for e in await bot.fetch_application_emojis()}
+        for currency, name in COINS.items():
+            emoji = existing.get(name)
+            if emoji is None:
+                image = (BASE_DIR / "assets" / f"emoji_{name}.png").read_bytes()
+                emoji = await bot.create_application_emoji(name=name, image=image)
+            EMOJI[currency] = str(emoji)
+    except discord.HTTPException as error:
+        print(f"Не удалось загрузить смайлики: {error}")
+
+
+def panel(image: str, *parts):
+    """Карточка без цветной полосы: картинка сверху, под ней блоки.
+
+    Строка становится текстом, None разделителем, кнопка или список рядом снизу.
+    Возвращает view и файл, отправлять нужно вместе.
+    """
+    box = discord.ui.Container()
+    box.add_item(discord.ui.MediaGallery(discord.MediaGalleryItem(f"attachment://{image}")))
+    for part in parts:
+        if part is None:
+            box.add_item(discord.ui.Separator())
+        elif isinstance(part, str):
+            box.add_item(discord.ui.TextDisplay(part))
+        else:
+            box.add_item(part)
+    view = discord.ui.LayoutView(timeout=None)
+    view.add_item(box)
+    return view, discord.File(BASE_DIR / "assets" / image, filename=image)

@@ -6,7 +6,7 @@ from discord import app_commands
 from discord.ext import commands, tasks
 
 from cogs import _db
-from cogs._style import load
+from cogs._style import coin, load
 
 NAMES = {"messages": "Сообщения", "voice": "Минуты в голосовом"}
 
@@ -66,7 +66,7 @@ class Economy(commands.Cog):
     @app_commands.command(name="balance", description="Мои монеты")
     @app_commands.guild_only()
     async def balance(self, interaction: discord.Interaction):
-        lines = [f"**{c}:** {_db.balance(interaction.guild_id, interaction.user.id, c)}"
+        lines = [f"{coin(c)} **{c}:** {_db.balance(interaction.guild_id, interaction.user.id, c)}"
                  for c in _db.CURRENCIES]
         await interaction.response.send_message("\n".join(lines), ephemeral=True)
 
@@ -78,7 +78,7 @@ class Economy(commands.Cog):
         for t in load("config.json")["economy"]["tasks"]:
             value = min(done[t["type"]], t["goal"])
             mark = "✅" if value >= t["goal"] else "⬜"
-            lines.append(f"{mark} {NAMES[t['type']]}: {value}/{t['goal']}, награда {t['reward']} {t['currency']}")
+            lines.append(f"{mark} {NAMES[t['type']]}: {value}/{t['goal']}, награда {coin(t['currency'])} {t['reward']}")
         await interaction.response.send_message("\n".join(lines), ephemeral=True)
 
     @app_commands.command(name="give", description="Выдать или забрать монеты")

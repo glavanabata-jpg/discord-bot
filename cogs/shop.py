@@ -3,9 +3,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from cogs import _db
-from cogs._style import load, panel
-
-busy = set()  # защита от двойной покупки при быстрых нажатиях
+from cogs._style import busy, coin, load, load_emojis, panel
 
 
 def find(product_id):
@@ -74,7 +72,7 @@ async def buy(interaction: discord.Interaction, product_id: str, shown_price: in
         return problem
     price, currency = product["price"], product["currency"]
     if not _db.spend(guild.id, member.id, currency, price):
-        return f"Не хватает монет: нужно {price} {currency}."
+        return f"Не хватает монет: нужно {coin(currency)} {price} {currency}."
     # лот занимаем до выдачи, чтобы его не купили сверх лимита
     sale = _db.add_sale(guild.id, member.id, product_id)
     try:
@@ -110,8 +108,9 @@ class Confirm(discord.ui.View):
 class ProductSelect(discord.ui.Select):
     def __init__(self):
         options = [discord.SelectOption(label=p["name"][:100], value=p["id"],
+                                        emoji=discord.PartialEmoji.from_str(coin(p["currency"])),
                                         description=f"{p['price']} {p['currency']}")
-                   for p in load("products.json")[:25]]
+                   for p in load("products.json")[:10]]
         super().__init__(custom_id="shop:select", placeholder="Выберите товар", options=options)
 
     async def callback(self, interaction: discord.Interaction):
@@ -120,30 +119,33 @@ class ProductSelect(discord.ui.Select):
             await interaction.response.send_message("Такого товара больше нет.", ephemeral=True)
             return
         await interaction.response.send_message(
-            f"Купить «{product['name']}» за {product['price']} {product['currency']}?",
+            f"Купить «{product['name']}» за {coin(product['currency'])} {product['price']}?",
             view=Confirm(product), ephemeral=True)
 
 
-class ShopView(discord.ui.View):
-    def __init__(self):
-        super().__init__(timeout=None)
-        self.add_item(ProductSelect())
+def shop_card(guild_id: int = 0):
+    """Витрина. Возвращает view и файл с баннером."""
+    parts = ["## Магазин сервера\nВыберите товар в списке внизу.", None]
+    for p in load("products.json")[:10]:  # ограничение Discord на размер карточки
+        line = f"### {p['name']}\n{p['description']}\n{coin(p['currency'])} **{p['price']}** {p['currency']}"
+        remaining = left(guild_id, p)
+        if remaining is not None:
+            line += f"  •  осталось **{remaining}** из {p['stock']}"
+        parts.append(line)
+    parts += [None, "-# Баланс: /balance  •  Задания: /tasks",
+              discord.ui.ActionRow(ProductSelect())]
+    return panel("banner.jpg", *parts)
 
 
 class Shop(commands.Cog):
     @app_commands.command(name="shop", description="Магазин")
     @app_commands.guild_only()
     async def shop(self, interaction: discord.Interaction):
-        embed, file = panel("Магазин", "Выберите товар в списке ниже.", "shop.jpg")
-        for p in load("products.json")[:25]:
-            value = f"{p['description']}\nЦена: **{p['price']} {p['currency']}**"
-            remaining = left(interaction.guild_id, p)
-            if remaining is not None:
-                value += f"\nОсталось: {remaining} из {p['stock']}"
-            embed.add_field(name=p["name"], value=value, inline=False)
-        await interaction.response.send_message(embed=embed, file=file, view=ShopView())
+        view, file = shop_card(interaction.guild_id)
+        await interaction.response.send_message(view=view, file=file)
 
 
 async def setup(bot: commands.Bot):
-    bot.add_view(ShopView())
+    await load_emojis(bot)
+    bot.add_view(shop_card()[0])  # список работает и после перезапуска
     await bot.add_cog(Shop())

@@ -5,7 +5,7 @@ from discord.ext import commands
 
 from cogs import _db
 from cogs._style import busy, load
-from cogs.shop import check, deliver, find
+from cogs.shop import check, deliver, find, title
 
 
 class Admin(commands.Cog):
@@ -39,8 +39,9 @@ class Admin(commands.Cog):
 
     @give_item.autocomplete("item")
     async def items(self, interaction: discord.Interaction, current: str):
-        return [app_commands.Choice(name=p["name"][:100], value=p["id"])
-                for p in load("products.json") if current.lower() in p["name"].lower()][:25]
+        names = [(title(interaction.guild, p), p["id"]) for p in load("products.json")]
+        return [app_commands.Choice(name=n[:100], value=i)
+                for n, i in names if current.lower() in n.lower()][:25]
 
     @app_commands.command(name="give_role", description="Выдать участнику любую роль")
     @app_commands.guild_only()

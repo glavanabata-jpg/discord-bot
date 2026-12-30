@@ -1,0 +1,7 @@
+[
+  {"type": "messages", "name": "Сообщения", "goal": 20, "reward": 50, "currency": "MUTE-COIN"},
+  {"type": "voice", "name": "Минуты в войсе", "goal": 30, "reward": 1, "currency": "GOLD COIN"},
+  {"type": "reactions", "name": "Поставить реакции", "goal": 10, "reward": 20, "currency": "MUTE-COIN"},
+  {"type": "replies", "name": "Ответить участникам", "goal": 5, "reward": 25, "currency": "MUTE-COIN"},
+  {"type": "rep", "name": "Оценить репутацию", "goal": 1, "reward": 10, "currency": "MUTE-COIN"}
+]

@@ -136,3 +136,32 @@ def reputation(guild, user):
     avg, n = db.execute("SELECT AVG(stars), COUNT(*) FROM rep WHERE guild=? AND target=?",
                         (guild, user)).fetchone()
     return avg or 0, n
+
+
+# задания-события: каждое сообщение или участник засчитывается один раз в день
+db.execute("CREATE TABLE IF NOT EXISTS events("
+           "guild INTEGER, user INTEGER, day TEXT, kind TEXT, target INTEGER, "
+           "PRIMARY KEY(guild, user, day, kind, target))")
+
+
+def add_event(guild, user, kind, target):
+    """Новое значение счётчика или None, если это уже засчитано."""
+    day = today()
+    with db:
+        cur = db.execute("INSERT OR IGNORE INTO events VALUES(?,?,?,?,?)", (guild, user, day, kind, target))
+    if not cur.rowcount:
+        return None
+    return event_count(guild, user, kind)
+
+
+def event_count(guild, user, kind):
+    return db.execute("SELECT COUNT(*) FROM events WHERE guild=? AND user=? AND day=? AND kind=?",
+                      (guild, user, today(), kind)).fetchone()[0]
+
+
+def until_reset():
+    """Сколько осталось до новых заданий."""
+    now = datetime.now(MSK)
+    midnight = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    minutes = int((midnight - now).total_seconds()) // 60
+    return f"{minutes // 60} ч {minutes % 60} мин"

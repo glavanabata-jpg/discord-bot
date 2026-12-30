@@ -8,7 +8,30 @@ from discord.ext import commands, tasks
 from cogs import _db
 from cogs._style import coin, load
 
-NAMES = {"messages": "Сообщения", "voice": "Минуты в голосовом"}
+def reward(guild: int, user: int, kind: str, value: int):
+    """Выдать награду, когда задание только что выполнено."""
+    for task in load("tasks.json"):
+        # равенство, чтобы награда выдавалась один раз в день
+        if task["type"] == kind and value == task["goal"]:
+            _db.add(guild, user, task["currency"], task["reward"])
+
+
+def event(guild: int, user: int, kind: str, target: int):
+    """Реакция, ответ или оценка."""
+    value = _db.add_event(guild, user, kind, target)
+    if value is not None:
+        reward(guild, user, kind, value)
+
+
+def task_list(guild: int, user: int):
+    """Задания на сегодня: (задание, сколько сделано)."""
+    counters = _db.progress(guild, user)
+    result = []
+    for task in load("tasks.json"):
+        kind = task["type"]
+        value = counters[kind] if kind in counters else _db.event_count(guild, user, kind)
+        result.append((task, min(value, task["goal"])))
+    return result
 
 
 def activity(guild: int, user: int, kind: str):
@@ -21,10 +44,7 @@ def activity(guild: int, user: int, kind: str):
         _db.add_stat(guild, user, "voice")
     if kind == "voice" and value % config["voice_minutes_per_reward"] == 0:
         _db.add(guild, user, "MUTE-COIN", config["voice_reward"])
-    for task in config["tasks"]:
-        # равенство, чтобы награда выдавалась один раз в день
-        if task["type"] == kind and value == task["goal"]:
-            _db.add(guild, user, task["currency"], task["reward"])
+    reward(guild, user, kind, value)
 
 
 class Economy(commands.Cog):
@@ -44,12 +64,20 @@ class Economy(commands.Cog):
         config = load("config.json")["economy"]
         key = (message.guild.id, message.author.id)
         _db.add_stat(*key, "messages")  # в профиле считаются все сообщения
+        replied = message.reference and message.reference.resolved
+        if isinstance(replied, discord.Message) and not replied.author.bot and replied.author != message.author:
+            event(*key, "replies", replied.id)
         # пауза между засчитанными сообщениями защищает от спама
         if time.monotonic() - self.last_reward.get(key, float("-inf")) < config["message_cooldown_seconds"]:
             return
         self.last_reward[key] = time.monotonic()
         _db.add(*key, "MUTE-COIN", config["message_reward"])
         activity(*key, "messages")
+
+    @commands.Cog.listener()
+    async def on_raw_reaction_add(self, payload: discord.RawReactionActionEvent):
+        if payload.guild_id and payload.member and not payload.member.bot:
+            event(payload.guild_id, payload.user_id, "reactions", payload.message_id)
 
     @tasks.loop(minutes=1)
     async def voice_tick(self):
@@ -78,12 +106,11 @@ class Economy(commands.Cog):
     @app_commands.command(name="tasks", description="Задания на сегодня")
     @app_commands.guild_only()
     async def daily_tasks(self, interaction: discord.Interaction):
-        done = _db.progress(interaction.guild_id, interaction.user.id)
         lines = []
-        for t in load("config.json")["economy"]["tasks"]:
-            value = min(done[t["type"]], t["goal"])
+        for t, value in task_list(interaction.guild_id, interaction.user.id):
             mark = "✅" if value >= t["goal"] else "⬜"
-            lines.append(f"{mark} {NAMES[t['type']]}: {value}/{t['goal']}, награда {coin(t['currency'])} {t['reward']}")
+            lines.append(f"{mark} {t['name']}: {value}/{t['goal']}, награда {coin(t['currency'])} {t['reward']}")
+        lines.append(f"Обновятся через {_db.until_reset()}")
         await interaction.response.send_message("\n".join(lines), ephemeral=True)
 
     @app_commands.command(name="give", description="Выдать или забрать монеты")

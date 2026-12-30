@@ -1,5 +1,5 @@
 [
   {"id": "room", "type": "channel", "name": "Личный канал", "price": 500, "currency": "MUTE-COIN", "description": "Ваш собственный голосовой канал"},
-  {"id": "role1", "type": "role", "role_id": 0, "name": "Роль (название позже)", "price": 300, "currency": "MUTE-COIN", "description": "Особая роль на сервере"},
-  {"id": "limited1", "type": "role", "role_id": 0, "stock": 10, "name": "Лимитированный лот", "price": 10, "currency": "GOLD COIN", "description": "Количество ограничено"}
+  {"id": "role_1587756401810215103", "type": "role", "role_id": 1587756401810215103, "price": 500, "currency": "MUTE-COIN", "description": "Роль на сервере"},
+  {"id": "limited_1587756239893438576", "type": "role", "role_id": 1587756239893438576, "price": 1500, "currency": "MUTE-COIN", "alt_price": 100, "alt_currency": "GOLD COIN", "stock": 10, "description": "Лимитированная роль"}
 ]

@@ -7,10 +7,7 @@ from discord.ext import commands
 
 from cogs import _db
 from cogs._card import draw_profile
-from cogs._style import load
-
-NAMES = {"messages": "Сообщения", "voice": "Минуты в войсе"}
-
+from cogs.economy import event, task_list
 
 def level_of(xp: int):
     """Уровень, опыт внутри уровня и сколько нужно до следующего."""
@@ -24,13 +21,9 @@ def level_of(xp: int):
 def collect(member: discord.Member) -> dict:
     guild, user = member.guild.id, member.id
     stats = _db.stats(guild, user)
-    done = _db.progress(guild, user)
     average, votes = _db.reputation(guild, user)
     place = _db.rank(guild, user)
-    tasks = []
-    for t in load("config.json")["economy"]["tasks"]:
-        value = min(done[t["type"]], t["goal"])
-        tasks.append((value >= t["goal"], f"{NAMES[t['type']]} {value}/{t['goal']}"))
+    tasks = [(t["name"], value, t["goal"]) for t, value in task_list(guild, user)]
     return {
         "name": member.display_name,
         "mute": _db.balance(guild, user, "MUTE-COIN"),
@@ -40,10 +33,12 @@ def collect(member: discord.Member) -> dict:
         "joined": member.joined_at.strftime("%d.%m.%Y") if member.joined_at else "—",
         "clan": "Без клана",
         "online": f"{stats['voice'] // 60} ч",
-        "rep": f"{average:.1f}/5 ({votes})",
+        "rep": f"{average:.1f}",
+        "votes": votes,
         "messages": stats["messages"],
         "top": f"#{place}" if place else "—",
         "tasks": tasks,
+        "reset": _db.until_reset(),
     }
 
 
@@ -54,7 +49,7 @@ class Profile(commands.Cog):
         member = member or interaction.user
         started = time.monotonic()
         await interaction.response.defer()
-        avatar = await member.display_avatar.replace(size=256, static_format="png").read()
+        avatar = await member.display_avatar.replace(size=512, static_format="png").read()
         downloaded = time.monotonic()
         image = await asyncio.to_thread(draw_profile, collect(member), avatar)
         drawn = time.monotonic()
@@ -70,6 +65,7 @@ class Profile(commands.Cog):
             text = "Себе и ботам оценку ставить нельзя."
         else:
             _db.rate(interaction.guild_id, member.id, interaction.user.id, stars)
+            event(interaction.guild_id, interaction.user.id, "rep", member.id)
             text = f"Ваша оценка {member.mention}: {stars}/5."
         await interaction.response.send_message(text, ephemeral=True)
 

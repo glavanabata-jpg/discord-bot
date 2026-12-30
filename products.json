@@ -1,0 +1,5 @@
+[
+  {"id": "room", "type": "channel", "name": "Личный канал", "price": 500, "currency": "MUTE-COIN", "description": "Ваш собственный голосовой канал"},
+  {"id": "role1", "type": "role", "role_id": 0, "name": "Роль (название позже)", "price": 300, "currency": "MUTE-COIN", "description": "Особая роль на сервере"},
+  {"id": "limited1", "type": "role", "role_id": 0, "stock": 10, "name": "Лимитированный лот", "price": 10, "currency": "GOLD COIN", "description": "Количество ограничено"}
+]

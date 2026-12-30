@@ -1,0 +1,39 @@
+{
+  "color": "#8B0A10",
+  "welcome_channel_id": 0,
+  "welcome_text": "Добро пожаловать на сервер, {user}!\nЗагляни в магазин и выбери себе роли.",
+  "auto_role_id": 0,
+  "roles": [
+    {
+      "label": "Новости",
+      "emoji": "📰",
+      "role_id": 0
+    },
+    {
+      "label": "Акции",
+      "emoji": "🔥",
+      "role_id": 0
+    }
+  ],
+  "economy": {
+    "message_reward": 1,
+    "message_cooldown_seconds": 30,
+    "voice_reward": 5,
+    "voice_minutes_per_reward": 10,
+    "tasks": [
+      {
+        "type": "messages",
+        "goal": 20,
+        "reward": 50,
+        "currency": "MUTE-COIN"
+      },
+      {
+        "type": "voice",
+        "goal": 30,
+        "reward": 1,
+        "currency": "GOLD COIN"
+      }
+    ]
+  },
+  "rooms_category_id": 0
+}

@@ -15,6 +15,10 @@ def activity(guild: int, user: int, kind: str):
     """Учесть сообщение или минуту в голосовом и выдать награду за задание."""
     value = _db.count(guild, user, kind)
     config = load("config.json")["economy"]
+    # опыт для уровня: за засчитанное сообщение и за минуту в голосовом
+    _db.add_stat(guild, user, "xp", 5 if kind == "messages" else 2)
+    if kind == "voice":
+        _db.add_stat(guild, user, "voice")
     if kind == "voice" and value % config["voice_minutes_per_reward"] == 0:
         _db.add(guild, user, "MUTE-COIN", config["voice_reward"])
     for task in config["tasks"]:
@@ -39,6 +43,7 @@ class Economy(commands.Cog):
             return
         config = load("config.json")["economy"]
         key = (message.guild.id, message.author.id)
+        _db.add_stat(*key, "messages")  # в профиле считаются все сообщения
         # пауза между засчитанными сообщениями защищает от спама
         if time.monotonic() - self.last_reward.get(key, float("-inf")) < config["message_cooldown_seconds"]:
             return

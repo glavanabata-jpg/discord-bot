@@ -91,3 +91,48 @@ def room(guild, user):
 def set_room(guild, user, channel):
     with db:
         db.execute("INSERT OR REPLACE INTO rooms VALUES(?,?,?)", (guild, user, channel))
+
+
+db.executescript("""
+CREATE TABLE IF NOT EXISTS stats(
+  guild INTEGER, user INTEGER, xp INTEGER NOT NULL DEFAULT 0,
+  messages INTEGER NOT NULL DEFAULT 0, voice INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(guild, user));
+CREATE TABLE IF NOT EXISTS rep(
+  guild INTEGER, target INTEGER, rater INTEGER, stars INTEGER,
+  PRIMARY KEY(guild, target, rater));
+""")
+
+
+def add_stat(guild, user, kind, amount=1):
+    """Общая статистика за всё время: 'xp', 'messages' или 'voice' (минуты)."""
+    assert kind in ("xp", "messages", "voice")
+    with db:
+        db.execute("INSERT OR IGNORE INTO stats(guild,user) VALUES(?,?)", (guild, user))
+        db.execute(f"UPDATE stats SET {kind}={kind}+? WHERE guild=? AND user=?", (amount, guild, user))
+
+
+def stats(guild, user):
+    row = db.execute("SELECT xp, messages, voice FROM stats WHERE guild=? AND user=?",
+                     (guild, user)).fetchone() or (0, 0, 0)
+    return dict(zip(("xp", "messages", "voice"), row))
+
+
+def rank(guild, user):
+    """Место по опыту. None, если опыта ещё нет."""
+    xp = stats(guild, user)["xp"]
+    if not xp:
+        return None
+    return 1 + db.execute("SELECT COUNT(*) FROM stats WHERE guild=? AND xp>?", (guild, xp)).fetchone()[0]
+
+
+def rate(guild, target, rater, stars):
+    with db:
+        db.execute("INSERT OR REPLACE INTO rep VALUES(?,?,?,?)", (guild, target, rater, stars))
+
+
+def reputation(guild, user):
+    """Средняя оценка и число оценок."""
+    avg, n = db.execute("SELECT AVG(stars), COUNT(*) FROM rep WHERE guild=? AND target=?",
+                        (guild, user)).fetchone()
+    return avg or 0, n

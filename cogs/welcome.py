@@ -3,6 +3,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from cogs import _db
+from cogs._levels import sync_roles
 from cogs._notify import announce, card
 from cogs._style import load
 from cogs.economy import level_of
@@ -13,6 +14,8 @@ class Welcome(commands.Cog):
     async def on_member_join(self, member: discord.Member):
         if member.bot:
             return
+        # вернувшийся участник получает роли по сохранённому опыту, новый получает роль 1 уровня
+        await sync_roles(member, level_of(_db.stats(member.guild.id, member.id)["xp"])[0])
         await announce(member, load("notify.json")["welcome_title"], "member.gif")
         role = member.guild.get_role(load("config.json")["auto_role_id"])
         if role:

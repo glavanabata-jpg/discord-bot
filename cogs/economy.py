@@ -6,6 +6,7 @@ from discord import app_commands
 from discord.ext import commands, tasks
 
 from cogs import _db
+from cogs._levels import sync_roles
 from cogs._notify import announce
 from cogs._style import coin, load
 
@@ -89,6 +90,7 @@ class Economy(commands.Cog):
         self.last_reward[key] = time.monotonic()
         _db.add(*key, "MUTE-COIN", config["message_reward"])
         level = activity(*key, "messages")
+        await sync_roles(message.author, level_of(_db.stats(*key)["xp"])[0])
         if level:
             await announce(message.author, str(level), "level.gif")
 
@@ -109,6 +111,7 @@ class Economy(commands.Cog):
                     continue
                 for member in people:
                     level = activity(guild.id, member.id, "voice")
+                    await sync_roles(member, level_of(_db.stats(guild.id, member.id)["xp"])[0])
                     if level:
                         await announce(member, str(level), "level.gif")
 

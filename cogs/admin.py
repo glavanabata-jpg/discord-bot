@@ -4,6 +4,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from cogs import _db
+from cogs._levels import sync_roles
 from cogs._notify import announce
 from cogs._style import busy, load
 from cogs.economy import level_of
@@ -75,6 +76,7 @@ class Admin(commands.Cog):
         new_xp = max(0, old_xp + amount)  # опыт не уходит ниже нуля
         _db.add_stat(interaction.guild_id, member.id, "xp", new_xp - old_xp)
         level, have, need = level_of(new_xp)
+        await sync_roles(member, level, remove_higher=amount < 0)
         if level > level_of(old_xp)[0]:
             await announce(member, str(level), "level.gif")
         await interaction.followup.send(f"{member.mention}: уровень {level}, {have}/{need} XP")

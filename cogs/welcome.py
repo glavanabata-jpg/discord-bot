@@ -2,8 +2,10 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from cogs import _db
 from cogs._notify import announce, card
 from cogs._style import load
+from cogs.economy import level_of
 
 
 class Welcome(commands.Cog):
@@ -27,7 +29,8 @@ class Welcome(commands.Cog):
     @app_commands.default_permissions(administrator=True)
     async def level_test(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
-        embed, file = card(interaction.user, "5", "level.gif")
+        xp = _db.stats(interaction.guild_id, interaction.user.id)["xp"]
+        embed, file = card(interaction.user, str(level_of(xp)[0]), "level.gif")
         await interaction.followup.send(embed=embed, file=file)
 
 

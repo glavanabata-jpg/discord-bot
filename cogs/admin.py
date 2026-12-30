@@ -4,7 +4,9 @@ from discord import app_commands
 from discord.ext import commands
 
 from cogs import _db
+from cogs._notify import announce
 from cogs._style import busy, load
+from cogs.economy import level_of
 from cogs.shop import check, deliver, find, title
 
 
@@ -58,6 +60,24 @@ class Admin(commands.Cog):
             await interaction.followup.send(f"Роль {role.mention} выдана {member.mention}.")
             return
         await interaction.response.send_message(text, ephemeral=True)
+
+
+    @app_commands.command(name="give_xp", description="Начислить или забрать опыт")
+    @app_commands.guild_only()
+    @app_commands.default_permissions(administrator=True)
+    async def give_xp(self, interaction: discord.Interaction, member: discord.Member,
+                      amount: app_commands.Range[int, -1000000, 1000000]):
+        if member.bot:
+            await interaction.response.send_message("Ботам опыт не начисляется.", ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True)
+        old_xp = _db.stats(interaction.guild_id, member.id)["xp"]
+        new_xp = max(0, old_xp + amount)  # опыт не уходит ниже нуля
+        _db.add_stat(interaction.guild_id, member.id, "xp", new_xp - old_xp)
+        level, have, need = level_of(new_xp)
+        if level > level_of(old_xp)[0]:
+            await announce(member, str(level), "level.gif")
+        await interaction.followup.send(f"{member.mention}: уровень {level}, {have}/{need} XP")
 
 
 async def setup(bot: commands.Bot):

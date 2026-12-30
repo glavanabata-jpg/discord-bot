@@ -7,16 +7,7 @@ from discord.ext import commands
 
 from cogs import _db
 from cogs._card import draw_profile
-from cogs.economy import event, task_list
-
-def level_of(xp: int):
-    """Уровень, опыт внутри уровня и сколько нужно до следующего."""
-    level = 1
-    while xp >= level * 100:
-        xp -= level * 100
-        level += 1
-    return level, xp, level * 100
-
+from cogs.economy import event, level_of, task_list
 
 def collect(member: discord.Member) -> dict:
     guild, user = member.guild.id, member.id

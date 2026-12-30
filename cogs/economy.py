@@ -6,7 +6,17 @@ from discord import app_commands
 from discord.ext import commands, tasks
 
 from cogs import _db
+from cogs._notify import announce
 from cogs._style import coin, load
+
+def level_of(xp: int):
+    """Уровень, опыт внутри уровня и сколько нужно до следующего."""
+    level = 1
+    while xp >= level * 100:
+        xp -= level * 100
+        level += 1
+    return level, xp, level * 100
+
 
 def reward(guild: int, user: int, kind: str, value: int):
     """Выдать награду, когда задание только что выполнено."""
@@ -35,7 +45,11 @@ def task_list(guild: int, user: int):
 
 
 def activity(guild: int, user: int, kind: str):
-    """Учесть сообщение или минуту в голосовом и выдать награду за задание."""
+    """Учесть сообщение или минуту в голосовом и выдать награду за задание.
+
+    Возвращает новый уровень, если он только что повысился, иначе None.
+    """
+    before = level_of(_db.stats(guild, user)["xp"])[0]
     value = _db.count(guild, user, kind)
     config = load("config.json")["economy"]
     # опыт для уровня: за засчитанное сообщение и за минуту в голосовом
@@ -45,6 +59,8 @@ def activity(guild: int, user: int, kind: str):
     if kind == "voice" and value % config["voice_minutes_per_reward"] == 0:
         _db.add(guild, user, "MUTE-COIN", config["voice_reward"])
     reward(guild, user, kind, value)
+    after = level_of(_db.stats(guild, user)["xp"])[0]
+    return after if after > before else None
 
 
 class Economy(commands.Cog):
@@ -72,7 +88,9 @@ class Economy(commands.Cog):
             return
         self.last_reward[key] = time.monotonic()
         _db.add(*key, "MUTE-COIN", config["message_reward"])
-        activity(*key, "messages")
+        level = activity(*key, "messages")
+        if level:
+            await announce(message.author, str(level), "level.gif")
 
     @commands.Cog.listener()
     async def on_raw_reaction_add(self, payload: discord.RawReactionActionEvent):
@@ -90,7 +108,9 @@ class Economy(commands.Cog):
                 if len(people) < 2:  # за сидение в одиночку монеты не даются
                     continue
                 for member in people:
-                    activity(guild.id, member.id, "voice")
+                    level = activity(guild.id, member.id, "voice")
+                    if level:
+                        await announce(member, str(level), "level.gif")
 
     @voice_tick.before_loop
     async def wait_ready(self):

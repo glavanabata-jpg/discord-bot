@@ -2,13 +2,8 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from cogs._style import load, panel
-
-
-def welcome_card(member: discord.Member):
-    config = load("config.json")
-    text = config["welcome_text"].replace("{user}", member.mention)
-    return panel("welcome.jpg", "## Новый участник", None, text)
+from cogs._notify import announce, card
+from cogs._style import load
 
 
 class Welcome(commands.Cog):
@@ -16,20 +11,24 @@ class Welcome(commands.Cog):
     async def on_member_join(self, member: discord.Member):
         if member.bot:
             return
-        config = load("config.json")
-        channel = member.guild.get_channel(config["welcome_channel_id"])
-        if channel:
-            view, file = welcome_card(member)
-            await channel.send(view=view, file=file)
-        role = member.guild.get_role(config["auto_role_id"])
+        await announce(member, load("notify.json")["welcome_title"], "member.gif")
+        role = member.guild.get_role(load("config.json")["auto_role_id"])
         if role:
             await member.add_roles(role, reason="Автовыдача новичку")
 
     @app_commands.command(name="welcome_test", description="Показать приветствие")
     @app_commands.default_permissions(administrator=True)
     async def welcome_test(self, interaction: discord.Interaction):
-        view, file = welcome_card(interaction.user)
-        await interaction.response.send_message(view=view, file=file, ephemeral=True)
+        await interaction.response.defer(ephemeral=True)
+        embed, file = card(interaction.user, load("notify.json")["welcome_title"], "member.gif")
+        await interaction.followup.send(embed=embed, file=file)
+
+    @app_commands.command(name="level_test", description="Показать оповещение об уровне")
+    @app_commands.default_permissions(administrator=True)
+    async def level_test(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True)
+        embed, file = card(interaction.user, "5", "level.gif")
+        await interaction.followup.send(embed=embed, file=file)
 
 
 async def setup(bot: commands.Bot):

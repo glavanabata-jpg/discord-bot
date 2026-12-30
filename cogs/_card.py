@@ -1,4 +1,5 @@
 """Рисование карточки профиля. Координаты подогнаны под assets/profile_bg.png."""
+from functools import lru_cache
 from io import BytesIO
 
 from PIL import Image, ImageDraw, ImageFont
@@ -8,6 +9,13 @@ from cogs._style import BASE_DIR
 WHITE, GREY, RED = (245, 245, 245), (170, 170, 175), (185, 30, 40)
 
 
+@lru_cache
+def background():
+    """Фон читается с диска один раз."""
+    return Image.open(BASE_DIR / "assets" / "profile_bg.png").convert("RGB")
+
+
+@lru_cache
 def font(size):
     return ImageFont.truetype(str(BASE_DIR / "assets" / "fonts" / "regular.otf"), size)
 
@@ -30,7 +38,7 @@ def write(draw, xy, text, width, size=26, anchor="mm", color=WHITE):
 
 
 def draw_profile(data: dict, avatar: bytes) -> BytesIO:
-    card = Image.open(BASE_DIR / "assets" / "profile_bg.png").convert("RGB")
+    card = background().copy()
     d = ImageDraw.Draw(card)
 
     face = Image.open(BytesIO(avatar)).convert("RGB").resize((212, 212), Image.LANCZOS)
@@ -61,6 +69,6 @@ def draw_profile(data: dict, avatar: bytes) -> BytesIO:
         write(d, (1224, y), text, 235, 18, "lm", GREY if done else WHITE)
 
     out = BytesIO()
-    card.save(out, "PNG")
+    card.save(out, "JPEG", quality=90)  # в 6 раз легче PNG
     out.seek(0)
     return out

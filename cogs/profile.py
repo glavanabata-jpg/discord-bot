@@ -1,4 +1,5 @@
 import asyncio
+import time
 
 import discord
 from discord import app_commands
@@ -51,10 +52,15 @@ class Profile(commands.Cog):
     @app_commands.guild_only()
     async def profile(self, interaction: discord.Interaction, member: discord.Member = None):
         member = member or interaction.user
+        started = time.monotonic()
         await interaction.response.defer()
         avatar = await member.display_avatar.replace(size=256, static_format="png").read()
+        downloaded = time.monotonic()
         image = await asyncio.to_thread(draw_profile, collect(member), avatar)
-        await interaction.followup.send(file=discord.File(image, "profile.png"))
+        drawn = time.monotonic()
+        await interaction.followup.send(file=discord.File(image, "profile.jpg"))
+        print(f"/profile: аватар {downloaded - started:.1f} с, рисование {drawn - downloaded:.1f} с, "
+              f"отправка {time.monotonic() - drawn:.1f} с", flush=True)
 
     @app_commands.command(name="rep", description="Поставить участнику оценку от 1 до 5")
     @app_commands.guild_only()

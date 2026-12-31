@@ -1,5 +1,9 @@
 [
   {"id": "room", "type": "channel", "name": "Личный канал", "price": 5000, "currency": "MUTE-COIN", "category_id": 1576571590773317734, "description": "Ваш собственный голосовой канал с вашим названием"},
-  {"id": "role_1587756401810215103", "type": "role", "role_id": 1587756401810215103, "price": 500, "currency": "MUTE-COIN", "description": "Роль на сервере"},
+  {"id": "role_1537844656627519599", "type": "role", "role_id": 1537844656627519599, "price": 1200, "currency": "MUTE-COIN", "description": "Роль на сервере"},
+  {"id": "role_1579985800454480074", "type": "role", "role_id": 1579985800454480074, "price": 1488, "currency": "MUTE-COIN", "description": "Роль на сервере"},
+  {"id": "role_1537844658800173127", "type": "role", "role_id": 1537844658800173127, "price": 1500, "currency": "MUTE-COIN", "description": "Роль на сервере"},
+  {"id": "role_1537844652634280056", "type": "role", "role_id": 1537844652634280056, "price": 2000, "currency": "MUTE-COIN", "description": "Роль на сервере"},
+  {"id": "role_1537844659324461147", "type": "role", "role_id": 1537844659324461147, "price": 2000, "currency": "MUTE-COIN", "description": "Роль на сервере"},
   {"id": "case", "type": "case", "name": "Кейс", "price": 800, "currency": "MUTE-COIN", "description": "Случайный приз", "rewards": [{"currency": "MUTE-COIN", "min": 1, "max": 300, "chance": 40}, {"currency": "MUTE-COIN", "min": 301, "max": 800, "chance": 35}, {"currency": "MUTE-COIN", "min": 801, "max": 1200, "chance": 17}, {"currency": "MUTE-COIN", "min": 1201, "max": 2000, "chance": 5}, {"currency": "GOLD COIN", "min": 1, "max": 10, "chance": 3}]}
 ]

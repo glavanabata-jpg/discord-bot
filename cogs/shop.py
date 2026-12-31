@@ -1,3 +1,5 @@
+import random
+
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -29,6 +31,20 @@ def prices(product: dict):
 def price_text(product: dict, icons: bool = True):
     return " или ".join(f"{coin(c) + ' ' if icons else ''}**{n}** {c}" if icons else f"{n} {c}"
                         for n, c in prices(product))
+
+
+def open_case(product: dict):
+    """Случайный приз: сначала ступень по шансу, потом сумма внутри неё."""
+    rng = random.SystemRandom()
+    rewards = product["rewards"]
+    tier = rng.choices(rewards, weights=[r["chance"] for r in rewards])[0]
+    return rng.randint(tier["min"], tier["max"]), tier["currency"]
+
+
+def odds(product: dict):
+    total = sum(r["chance"] for r in product["rewards"])
+    return "\n".join(f"-# {coin(r['currency'])} {r['min']}–{r['max']} — {r['chance'] * 100 / total:g}%"
+                     for r in product["rewards"])
 
 
 def left(guild_id: int, product: dict):
@@ -71,7 +87,7 @@ def check(member: discord.Member, product: dict):
             return "Категория для личных каналов не найдена, сообщите администратору."
         if guild.get_channel(_db.room(guild.id, member.id)):
             return "Личный канал уже есть."
-    else:
+    elif product["type"] != "case":
         return "Неизвестный тип товара, проверьте products.json."
     if left(guild.id, product) == 0:
         return "Этот лот уже закончился."
@@ -83,6 +99,10 @@ async def deliver(member: discord.Member, product: dict, reason: str, room_name:
         role = member.guild.get_role(product["role_id"])
         await member.add_roles(role, reason=reason)
         return f"Роль {role.mention} выдана."
+    if product["type"] == "case":
+        amount, currency = open_case(product)
+        _db.add(member.guild.id, member.id, currency, amount)
+        return f"Из кейса выпало: {coin(currency)} **{amount}** {currency}"
     channel = await create_room(member, product["category_id"], room_name)
     return f"Личный канал создан: {channel.mention}"
 
@@ -186,6 +206,8 @@ def shop_card(guild=None):
     parts = ["## Магазин сервера\nВыберите товар в списке внизу.", None]
     for p in load("products.json")[:10]:  # ограничение Discord на размер карточки
         line = f"### {title(guild, p)}\n{p['description']}\n{price_text(p)}"
+        if p["type"] == "case":
+            line += "\n" + odds(p)
         remaining = left(guild.id if guild else 0, p)
         if remaining is not None:
             line += f"\nОсталось **{remaining}** из {p['stock']}"

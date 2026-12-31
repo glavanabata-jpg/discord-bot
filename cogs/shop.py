@@ -38,18 +38,20 @@ def left(guild_id: int, product: dict):
     return max(0, product["stock"] - _db.sold(guild_id, product["id"]))
 
 
-async def create_room(member: discord.Member):
+async def create_room(member: discord.Member, category_id: int, name: str = ""):
     guild = member.guild
-    overwrites = {
-        guild.default_role: discord.PermissionOverwrite(connect=False),
-        member: discord.PermissionOverwrite(view_channel=True, connect=True,
-                                            manage_channels=True, move_members=True),
-        guild.me: discord.PermissionOverwrite(view_channel=True, connect=True,
-                                              manage_channels=True, move_members=True),
-    }
-    category = guild.get_channel(load("config.json")["rooms_category_id"])
+    category = guild.get_channel(category_id)
+    # берём права категории, но заходить по умолчанию никто кроме владельца не может
+    overwrites = dict(category.overwrites)
+    overwrites.setdefault(guild.default_role, discord.PermissionOverwrite())
+    for target, permissions in overwrites.items():
+        if isinstance(target, discord.Role) or target == guild.default_role:
+            permissions.update(connect=False)
+    for target in (member, guild.me):
+        overwrites[target] = discord.PermissionOverwrite(view_channel=True, connect=True,
+                                                         manage_channels=True, move_members=True)
     channel = await guild.create_voice_channel(
-        f"Комната {member.display_name}"[:100], category=category,
+        (name.strip() or f"Комната {member.display_name}")[:100], category=category,
         overwrites=overwrites, reason="Покупка в магазине")
     _db.set_room(guild.id, member.id, channel.id)
     return channel
@@ -65,6 +67,8 @@ def check(member: discord.Member, product: dict):
         if role in member.roles:
             return "Эта роль уже есть."
     elif product["type"] == "channel":
+        if not isinstance(guild.get_channel(product["category_id"]), discord.CategoryChannel):
+            return "Категория для личных каналов не найдена, сообщите администратору."
         if guild.get_channel(_db.room(guild.id, member.id)):
             return "Личный канал уже есть."
     else:
@@ -74,16 +78,16 @@ def check(member: discord.Member, product: dict):
     return None
 
 
-async def deliver(member: discord.Member, product: dict, reason: str):
+async def deliver(member: discord.Member, product: dict, reason: str, room_name: str = ""):
     if product["type"] == "role":
         role = member.guild.get_role(product["role_id"])
         await member.add_roles(role, reason=reason)
         return f"Роль {role.mention} выдана."
-    channel = await create_room(member)
+    channel = await create_room(member, product["category_id"], room_name)
     return f"Личный канал создан: {channel.mention}"
 
 
-async def buy(interaction: discord.Interaction, product_id: str, price: int, currency: str):
+async def buy(interaction: discord.Interaction, product_id: str, price: int, currency: str, room_name: str = ""):
     product = find(product_id)
     if product is None or (price, currency) not in prices(product):
         return "Товар изменился, откройте магазин заново."
@@ -96,11 +100,37 @@ async def buy(interaction: discord.Interaction, product_id: str, price: int, cur
     # лот занимаем до выдачи, чтобы его не купили сверх лимита
     sale = _db.add_sale(guild.id, member.id, product_id)
     try:
-        return "Куплено! " + await deliver(member, product, "Покупка в магазине")
+        return "Куплено! " + await deliver(member, product, "Покупка в магазине", room_name)
     except discord.HTTPException:
         _db.cancel_sale(sale)
         _db.add(guild.id, member.id, currency, price)
         return "Не получилось выдать товар, монеты возвращены."
+
+
+async def purchase(interaction: discord.Interaction, confirm, price: int, currency: str, room_name: str = ""):
+    key = (interaction.guild_id, interaction.user.id)
+    if confirm.used or key in busy:
+        await interaction.response.send_message("Покупка уже обрабатывается.", ephemeral=True)
+        return
+    confirm.used = True
+    busy.add(key)
+    try:
+        await interaction.response.defer()
+        text = await buy(interaction, confirm.product_id, price, currency, room_name)
+        await interaction.edit_original_response(content=text, view=None)
+    finally:
+        busy.discard(key)
+
+
+class RoomName(discord.ui.Modal, title="Личный канал"):
+    name = discord.ui.TextInput(label="Как назвать канал?", min_length=1, max_length=50)
+
+    def __init__(self, confirm, price: int, currency: str):
+        super().__init__(timeout=300)
+        self.confirm, self.price, self.currency = confirm, price, currency
+
+    async def on_submit(self, interaction: discord.Interaction):
+        await purchase(interaction, self.confirm, self.price, self.currency, self.name.value)
 
 
 class PayButton(discord.ui.Button):
@@ -110,18 +140,19 @@ class PayButton(discord.ui.Button):
         self.price, self.currency = price, currency
 
     async def callback(self, interaction: discord.Interaction):
-        key = (interaction.guild_id, interaction.user.id)
-        if self.view.used or key in busy:
-            await interaction.response.send_message("Покупка уже обрабатывается.", ephemeral=True)
+        product = find(self.view.product_id)
+        if product is None or product["type"] != "channel":
+            await purchase(interaction, self.view, self.price, self.currency)
             return
-        self.view.used = True
-        busy.add(key)
-        try:
-            await interaction.response.defer()
-            text = await buy(interaction, self.view.product_id, self.price, self.currency)
-            await interaction.edit_original_response(content=text, view=None)
-        finally:
-            busy.discard(key)
+        # сначала проверяем, что покупка возможна, и только потом спрашиваем название
+        problem = check(interaction.user, product)
+        have = _db.balance(interaction.guild_id, interaction.user.id, self.currency)
+        if not problem and have < self.price:
+            problem = f"Не хватает монет: нужно {coin(self.currency)} {self.price} {self.currency}."
+        if problem:
+            await interaction.response.send_message(problem, ephemeral=True)
+        else:
+            await interaction.response.send_modal(RoomName(self.view, self.price, self.currency))
 
 
 class Confirm(discord.ui.View):

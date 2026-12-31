@@ -41,12 +41,6 @@ def open_case(product: dict):
     return rng.randint(tier["min"], tier["max"]), tier["currency"]
 
 
-def odds(product: dict):
-    total = sum(r["chance"] for r in product["rewards"])
-    return "\n".join(f"-# {coin(r['currency'])} {r['min']}–{r['max']} — {r['chance'] * 100 / total:g}%"
-                     for r in product["rewards"])
-
-
 def left(guild_id: int, product: dict):
     """Остаток лимитированного лота. None, если лимита нет."""
     if "stock" not in product:
@@ -184,30 +178,80 @@ class Confirm(discord.ui.View):
             self.add_item(PayButton(price, currency))
 
 
-class ProductSelect(discord.ui.Select):
-    def __init__(self, guild=None):
+def role_products(guild):
+    """Роли из products.json, которые есть на сервере."""
+    return [p for p in load("products.json")
+            if p["type"] == "role" and guild.get_role(p["role_id"]) is not None]
+
+
+def other_products():
+    return [p for p in load("products.json") if p["type"] != "role"][:9]
+
+
+async def ask(interaction: discord.Interaction, product: dict, edit: bool = False):
+    """Окошко подтверждения с кнопками оплаты."""
+    text = f"Купить «{title(interaction.guild, product)}»?"
+    if edit:
+        await interaction.response.edit_message(content=text, view=Confirm(product))
+    else:
+        await interaction.response.send_message(text, view=Confirm(product), ephemeral=True)
+
+
+class RoleSelect(discord.ui.Select):
+    def __init__(self, guild, roles):
         options = [discord.SelectOption(label=title(guild, p)[:100], value=p["id"],
                                         emoji=discord.PartialEmoji.from_str(coin(p["currency"])),
                                         description=price_text(p, icons=False)[:100])
-                   for p in load("products.json")[:10]]
-        super().__init__(custom_id="shop:select", placeholder="Выберите товар", options=options)
+                   for p in roles]
+        super().__init__(placeholder="Выберите роль", options=options)
 
     async def callback(self, interaction: discord.Interaction):
         product = find(self.values[0])
         if product is None:
+            await interaction.response.send_message("Такой роли в магазине больше нет.", ephemeral=True)
+            return
+        await ask(interaction, product, edit=True)
+
+
+async def show_roles(interaction: discord.Interaction):
+    guild = interaction.guild
+    roles = role_products(guild)[:25]  # лимит списка в Discord
+    if not roles:
+        await interaction.response.send_message("Ролей в продаже пока нет.", ephemeral=True)
+        return
+    lines = [f"{guild.get_role(p['role_id']).mention} — {price_text(p)}" for p in roles]
+    view = discord.ui.View(timeout=120)
+    view.add_item(RoleSelect(guild, roles))
+    await interaction.response.send_message("### Роли\n" + "\n".join(lines), view=view, ephemeral=True)
+
+
+class ProductSelect(discord.ui.Select):
+    def __init__(self, guild=None):
+        options = [discord.SelectOption(label="Роли", value="roles", emoji="🎭",
+                                        description="Все роли и цены")]
+        options += [discord.SelectOption(label=title(guild, p)[:100], value=p["id"],
+                                         emoji=discord.PartialEmoji.from_str(coin(p["currency"])),
+                                         description=price_text(p, icons=False)[:100])
+                    for p in other_products()]
+        super().__init__(custom_id="shop:select", placeholder="Выберите товар", options=options)
+
+    async def callback(self, interaction: discord.Interaction):
+        if self.values[0] == "roles":
+            await show_roles(interaction)
+            return
+        product = find(self.values[0])
+        if product is None:
             await interaction.response.send_message("Такого товара больше нет.", ephemeral=True)
             return
-        await interaction.response.send_message(
-            f"Купить «{title(interaction.guild, product)}»?", view=Confirm(product), ephemeral=True)
+        await ask(interaction, product)
 
 
 def shop_card(guild=None):
     """Витрина. Возвращает view и файл с баннером."""
-    parts = ["## Магазин сервера\nВыберите товар в списке внизу.", None]
-    for p in load("products.json")[:10]:  # ограничение Discord на размер карточки
+    parts = ["## Магазин сервера\nВыберите товар в списке внизу.", None,
+             "### Роли\nВыберите «Роли» в списке, чтобы увидеть все роли и цены."]
+    for p in other_products():
         line = f"### {title(guild, p)}\n{p['description']}\n{price_text(p)}"
-        if p["type"] == "case":
-            line += "\n" + odds(p)
         remaining = left(guild.id if guild else 0, p)
         if remaining is not None:
             line += f"\nОсталось **{remaining}** из {p['stock']}"

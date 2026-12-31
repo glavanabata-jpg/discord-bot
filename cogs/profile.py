@@ -7,7 +7,16 @@ from discord.ext import commands
 
 from cogs import _db
 from cogs._card import draw_profile
+from cogs._style import load
 from cogs.economy import event, level_of, task_list
+
+def privilege(member: discord.Member):
+    """Название привилегии по ролям. Порядок в privileges.json задаёт старшинство."""
+    for item in load("privileges.json"):
+        if member.get_role(item["role_id"]):
+            return item["name"]
+    return "Пользователь"
+
 
 def collect(member: discord.Member) -> dict:
     guild, user = member.guild.id, member.id
@@ -19,7 +28,7 @@ def collect(member: discord.Member) -> dict:
         "name": member.display_name,
         "mute": _db.balance(guild, user, "MUTE-COIN"),
         "gold": _db.balance(guild, user, "GOLD COIN"),
-        "privilege": "—" if member.top_role.is_default() else member.top_role.name,
+        "privilege": privilege(member),
         "level": level_of(stats["xp"]),
         "joined": member.joined_at.strftime("%d.%m.%Y") if member.joined_at else "—",
         "clan": (_db.clan_of(guild, user) or (0, "Без клана"))[1],

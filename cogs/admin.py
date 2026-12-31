@@ -76,7 +76,7 @@ class Admin(commands.Cog):
         new_xp = max(0, old_xp + amount)  # опыт не уходит ниже нуля
         _db.add_stat(interaction.guild_id, member.id, "xp", new_xp - old_xp)
         level, have, need = level_of(new_xp)
-        await sync_roles(member, level, remove_higher=amount < 0)
+        await sync_roles(member, level)
         if level > level_of(old_xp)[0]:
             await announce(member, str(level), "level.gif")
         await interaction.followup.send(f"{member.mention}: уровень {level}, {have}/{need} XP")

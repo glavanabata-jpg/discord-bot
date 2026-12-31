@@ -165,3 +165,52 @@ def until_reset():
     midnight = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
     minutes = int((midnight - now).total_seconds()) // 60
     return f"{minutes // 60} ч {minutes % 60} мин"
+
+
+db.executescript("""
+CREATE TABLE IF NOT EXISTS clans(id INTEGER PRIMARY KEY, guild INTEGER, name TEXT, leader INTEGER, role INTEGER);
+CREATE TABLE IF NOT EXISTS clan_members(guild INTEGER, user INTEGER, clan INTEGER, PRIMARY KEY(guild, user));
+""")
+
+
+def clan_of(guild, user):
+    """Клан участника: (id, name, leader, role) или None."""
+    return db.execute("SELECT c.id, c.name, c.leader, c.role FROM clan_members m JOIN clans c ON c.id=m.clan "
+                      "WHERE m.guild=? AND m.user=?", (guild, user)).fetchone()
+
+
+def clans(guild):
+    return db.execute("SELECT id, name, leader, role FROM clans WHERE guild=? ORDER BY name", (guild,)).fetchall()
+
+
+def clan_members(clan):
+    return [row[0] for row in db.execute("SELECT user FROM clan_members WHERE clan=?", (clan,))]
+
+
+def create_clan(guild, name, leader, role):
+    with db:
+        clan = db.execute("INSERT INTO clans(guild,name,leader,role) VALUES(?,?,?,?)",
+                          (guild, name, leader, role)).lastrowid
+        db.execute("INSERT INTO clan_members VALUES(?,?,?)", (guild, leader, clan))
+    return clan
+
+
+def join_clan(guild, user, clan):
+    with db:
+        db.execute("INSERT INTO clan_members VALUES(?,?,?)", (guild, user, clan))
+
+
+def leave_clan(guild, user):
+    with db:
+        db.execute("DELETE FROM clan_members WHERE guild=? AND user=?", (guild, user))
+
+
+def set_leader(clan, user):
+    with db:
+        db.execute("UPDATE clans SET leader=? WHERE id=?", (user, clan))
+
+
+def delete_clan(clan):
+    with db:
+        db.execute("DELETE FROM clan_members WHERE clan=?", (clan,))
+        db.execute("DELETE FROM clans WHERE id=?", (clan,))

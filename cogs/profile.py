@@ -22,7 +22,7 @@ def collect(member: discord.Member) -> dict:
         "privilege": "—" if member.top_role.is_default() else member.top_role.name,
         "level": level_of(stats["xp"]),
         "joined": member.joined_at.strftime("%d.%m.%Y") if member.joined_at else "—",
-        "clan": "Без клана",
+        "clan": (_db.clan_of(guild, user) or (0, "Без клана"))[1],
         "online": f"{stats['voice'] // 60} ч",
         "rep": f"{average:.1f}",
         "votes": votes,

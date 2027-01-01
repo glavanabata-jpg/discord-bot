@@ -8,7 +8,10 @@ BASE_DIR = Path(__file__).parent.parent
 
 
 def load(name):
-    return json.loads((BASE_DIR / name).read_text(encoding="utf-8-sig"))
+    from cogs import _settings  # здесь, чтобы модули не зависели друг от друга по кругу
+
+    data = json.loads((BASE_DIR / name).read_text(encoding="utf-8-sig"))
+    return _settings.apply(name, data)
 
 
 COINS = {"MUTE-COIN": "mutecoin", "GOLD COIN": "goldcoin"}

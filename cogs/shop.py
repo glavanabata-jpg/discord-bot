@@ -256,13 +256,13 @@ def shop_card(guild=None):
         if remaining is not None:
             line += f"\nОсталось **{remaining}** из {p['stock']}"
         parts.append(line)
-    parts += [None, "-# Баланс: /balance  •  Задания: /tasks",
+    parts += [None, "-# Баланс: /баланс  •  Задания: /задания",
               discord.ui.ActionRow(ProductSelect(guild))]
     return panel("banner.jpg", *parts)
 
 
 class Shop(commands.Cog):
-    @app_commands.command(name="shop", description="Магазин")
+    @app_commands.command(name="магазин", description="Магазин")
     @app_commands.guild_only()
     async def shop(self, interaction: discord.Interaction):
         view, file = shop_card(interaction.guild)

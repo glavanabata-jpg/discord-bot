@@ -1,0 +1,16 @@
+[
+  {"key": "chat1", "name": "Болтун", "text": "Сообщений", "kind": "messages", "goal": 1000},
+  {"key": "chat2", "name": "Голос сервера", "text": "Сообщений", "kind": "messages", "goal": 10000},
+  {"key": "voice1", "name": "Собеседник", "text": "Часов в войсе", "kind": "voice", "goal": 50},
+  {"key": "voice2", "name": "Житель войса", "text": "Часов в войсе", "kind": "voice", "goal": 250},
+  {"key": "lvl10", "name": "Ветеран", "text": "Уровень", "kind": "level", "goal": 10},
+  {"key": "lvl30", "name": "Элита", "text": "Уровень", "kind": "level", "goal": 30},
+  {"key": "lvl60", "name": "Легенда", "text": "Уровень", "kind": "level", "goal": 60},
+  {"key": "rich", "name": "Богач", "text": "MUTE-COIN на счету", "kind": "mute", "goal": 20000},
+  {"key": "gold", "name": "Золотой запас", "text": "GOLD COIN на счету", "kind": "gold", "goal": 50},
+  {"key": "cases", "name": "Охотник за удачей", "text": "Открыто кейсов", "kind": "cases", "goal": 50},
+  {"key": "collector", "name": "Коллекционер", "text": "Куплено разных ролей", "kind": "roles", "goal": 5},
+  {"key": "react", "name": "Душа компании", "text": "Поставлено реакций", "kind": "reactions", "goal": 500},
+  {"key": "reply", "name": "Всегда на связи", "text": "Ответов участникам", "kind": "replies", "goal": 300},
+  {"key": "respect", "name": "Уважаемый", "text": "Оценок при репутации от 4.5", "kind": "respect", "goal": 15}
+]

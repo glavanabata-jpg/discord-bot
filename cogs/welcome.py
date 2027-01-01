@@ -21,14 +21,14 @@ class Welcome(commands.Cog):
         if role:
             await member.add_roles(role, reason="Автовыдача новичку")
 
-    @app_commands.command(name="welcome_test", description="Показать приветствие")
+    @app_commands.command(name="тест_приветствия", description="Показать приветствие")
     @app_commands.default_permissions(administrator=True)
     async def welcome_test(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
         embed, file = card(interaction.user, load("notify.json")["welcome_title"], "member.gif")
         await interaction.followup.send(embed=embed, file=file)
 
-    @app_commands.command(name="level_test", description="Показать оповещение об уровне")
+    @app_commands.command(name="тест_уровня", description="Показать оповещение об уровне")
     @app_commands.default_permissions(administrator=True)
     async def level_test(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)

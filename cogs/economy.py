@@ -5,7 +5,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 
-from cogs import _db
+from cogs import _achievements, _db
 from cogs._levels import sync_roles
 from cogs._notify import announce
 from cogs._style import coin, load
@@ -68,6 +68,19 @@ def activity(guild: int, user: int, kind: str):
     return after if after > before else None
 
 
+def balance_text(guild: int, user: int):
+    return "\n".join(f"{coin(c)} **{c}:** {_db.balance(guild, user, c)}" for c in _db.CURRENCIES)
+
+
+def tasks_text(guild: int, user: int):
+    lines = []
+    for t, value in task_list(guild, user):
+        mark = "✅" if value >= t["goal"] else "⬜"
+        lines.append(f"{mark} {t['name']}: {value}/{t['goal']}, награда {coin(t['currency'])} {t['reward']}")
+    lines.append(f"Обновятся через {_db.until_reset()}")
+    return "\n".join(lines)
+
+
 class Economy(commands.Cog):
     def __init__(self):
         self.last_reward = {}
@@ -95,6 +108,7 @@ class Economy(commands.Cog):
         _db.add(*key, "MUTE-COIN", config["message_reward"])
         level = activity(*key, "messages")
         await sync_roles(message.author, level_of(_db.stats(*key)["xp"])[0])
+        _achievements.unlock(*key)
         if level:
             await announce(message.author, str(level), "level.gif")
 
@@ -116,6 +130,7 @@ class Economy(commands.Cog):
                 for member in people:
                     level = activity(guild.id, member.id, "voice")
                     await sync_roles(member, level_of(_db.stats(guild.id, member.id)["xp"])[0])
+                    _achievements.unlock(guild.id, member.id)
                     if level:
                         await announce(member, str(level), "level.gif")
 
@@ -123,24 +138,20 @@ class Economy(commands.Cog):
     async def wait_ready(self):
         await self.bot.wait_until_ready()
 
-    @app_commands.command(name="balance", description="Мои монеты")
+    @app_commands.command(name="баланс", description="Мои монеты")
     @app_commands.guild_only()
     async def balance(self, interaction: discord.Interaction):
-        lines = [f"{coin(c)} **{c}:** {_db.balance(interaction.guild_id, interaction.user.id, c)}"
-                 for c in _db.CURRENCIES]
-        await interaction.response.send_message("\n".join(lines), ephemeral=True)
+        await interaction.response.send_message(
+            balance_text(interaction.guild_id, interaction.user.id), ephemeral=True)
 
-    @app_commands.command(name="tasks", description="Задания на сегодня")
+    @app_commands.command(name="задания", description="Задания на сегодня")
     @app_commands.guild_only()
     async def daily_tasks(self, interaction: discord.Interaction):
-        lines = []
-        for t, value in task_list(interaction.guild_id, interaction.user.id):
-            mark = "✅" if value >= t["goal"] else "⬜"
-            lines.append(f"{mark} {t['name']}: {value}/{t['goal']}, награда {coin(t['currency'])} {t['reward']}")
-        lines.append(f"Обновятся через {_db.until_reset()}")
-        await interaction.response.send_message("\n".join(lines), ephemeral=True)
+        await interaction.response.send_message(
+            tasks_text(interaction.guild_id, interaction.user.id), ephemeral=True)
 
-    @app_commands.command(name="give", description="Выдать или забрать монеты")
+    @app_commands.rename(member="участник", currency="валюта", amount="количество")
+    @app_commands.command(name="выдать_монеты", description="Выдать или забрать монеты")
     @app_commands.guild_only()
     @app_commands.default_permissions(administrator=True)
     @app_commands.choices(currency=[app_commands.Choice(name=c, value=c) for c in _db.CURRENCIES])

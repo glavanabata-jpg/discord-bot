@@ -40,7 +40,7 @@ def board(guild: discord.Guild):
 
 
 class Top(commands.Cog):
-    @app_commands.command(name="top", description="Топ участников и кланов")
+    @app_commands.command(name="топ", description="Топ участников и кланов")
     @app_commands.guild_only()
     async def top(self, interaction: discord.Interaction):
         await interaction.response.defer()

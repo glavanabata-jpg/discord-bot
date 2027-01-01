@@ -70,7 +70,7 @@ class Invite(discord.ui.View):
 
 
 @app_commands.guild_only()
-class Clans(commands.GroupCog, group_name="clan", group_description="Кланы"):
+class Clans(commands.GroupCog, group_name="клан", group_description="Кланы"):
     async def find(self, interaction: discord.Interaction, value: str):
         clan = next((c for c in _db.clans(interaction.guild_id) if str(c[0]) == value), None)
         if clan is None:
@@ -87,7 +87,8 @@ class Clans(commands.GroupCog, group_name="clan", group_description="Кланы"
         await reply(interaction, "Эта команда только для администраторов.")
         return False
 
-    @app_commands.command(name="create", description="Создать клан (администратор)")
+    @app_commands.rename(name="название", leader="лидер")
+    @app_commands.command(name="создать", description="Создать клан (администратор)")
     async def create(self, interaction: discord.Interaction, name: app_commands.Range[str, 2, 30],
                      leader: discord.Member):
         if not await self.is_admin(interaction):
@@ -109,7 +110,8 @@ class Clans(commands.GroupCog, group_name="clan", group_description="Кланы"
         await give_role(leader, role.id)
         await reply(interaction, f"Клан **{name}** создан, лидер {leader.mention}.")
 
-    @app_commands.command(name="delete", description="Удалить клан (администратор)")
+    @app_commands.rename(clan="клан")
+    @app_commands.command(name="удалить", description="Удалить клан (администратор)")
     async def delete(self, interaction: discord.Interaction, clan: str):
         if not await self.is_admin(interaction) or not (found := await self.find(interaction, clan)):
             return
@@ -124,7 +126,8 @@ class Clans(commands.GroupCog, group_name="clan", group_description="Кланы"
                 return
         await reply(interaction, f"Клан **{found[1]}** удалён.")
 
-    @app_commands.command(name="set_leader", description="Сменить лидера клана (администратор)")
+    @app_commands.rename(clan="клан", leader="участник")
+    @app_commands.command(name="лидер", description="Сменить лидера клана (администратор)")
     async def set_leader(self, interaction: discord.Interaction, clan: str, leader: discord.Member):
         if not await self.is_admin(interaction) or not (found := await self.find(interaction, clan)):
             return
@@ -138,7 +141,8 @@ class Clans(commands.GroupCog, group_name="clan", group_description="Кланы"
     delete.autocomplete("clan")(names)
     set_leader.autocomplete("clan")(names)
 
-    @app_commands.command(name="invite", description="Пригласить в клан (лидер)")
+    @app_commands.rename(member="участник")
+    @app_commands.command(name="пригласить", description="Пригласить в клан (лидер)")
     async def invite(self, interaction: discord.Interaction, member: discord.Member):
         clan = _db.clan_of(interaction.guild_id, interaction.user.id)
         if not clan or clan[2] != interaction.user.id:
@@ -152,7 +156,8 @@ class Clans(commands.GroupCog, group_name="clan", group_description="Кланы"
             f"{member.mention}, вас приглашают в клан **{clan[1]}**.",
             view=Invite(interaction.user, member, clan))
 
-    @app_commands.command(name="kick", description="Исключить из клана (лидер)")
+    @app_commands.rename(member="участник")
+    @app_commands.command(name="исключить", description="Исключить из клана (лидер)")
     async def kick(self, interaction: discord.Interaction, member: discord.Member):
         clan = _db.clan_of(interaction.guild_id, interaction.user.id)
         target = _db.clan_of(interaction.guild_id, member.id)
@@ -166,7 +171,7 @@ class Clans(commands.GroupCog, group_name="clan", group_description="Кланы"
             await give_role(member, clan[3], take=True)
             await reply(interaction, f"{member.mention} исключён из клана.")
 
-    @app_commands.command(name="leave", description="Выйти из клана")
+    @app_commands.command(name="выйти", description="Выйти из клана")
     async def leave(self, interaction: discord.Interaction):
         clan = _db.clan_of(interaction.guild_id, interaction.user.id)
         if not clan:
@@ -179,7 +184,8 @@ class Clans(commands.GroupCog, group_name="clan", group_description="Кланы"
             await give_role(interaction.user, clan[3], take=True)
             await reply(interaction, f"Вы вышли из клана **{clan[1]}**.")
 
-    @app_commands.command(name="info", description="Состав клана")
+    @app_commands.rename(member="участник")
+    @app_commands.command(name="инфо", description="Состав клана")
     async def info(self, interaction: discord.Interaction, member: discord.Member = None):
         member = member or interaction.user
         clan = _db.clan_of(interaction.guild_id, member.id)

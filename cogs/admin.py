@@ -12,7 +12,8 @@ from cogs.shop import check, deliver, find, title
 
 
 class Admin(commands.Cog):
-    @app_commands.command(name="give_item", description="Выдать товар из магазина бесплатно")
+    @app_commands.rename(member="участник", item="товар")
+    @app_commands.command(name="выдать_товар", description="Выдать товар из магазина бесплатно")
     @app_commands.guild_only()
     @app_commands.default_permissions(administrator=True)
     async def give_item(self, interaction: discord.Interaction, member: discord.Member, item: str):
@@ -46,7 +47,8 @@ class Admin(commands.Cog):
         return [app_commands.Choice(name=n[:100], value=i)
                 for n, i in names if current.lower() in n.lower()][:25]
 
-    @app_commands.command(name="give_role", description="Выдать участнику любую роль")
+    @app_commands.rename(member="участник", role="роль")
+    @app_commands.command(name="выдать_роль", description="Выдать участнику любую роль")
     @app_commands.guild_only()
     @app_commands.default_permissions(administrator=True)
     async def give_role(self, interaction: discord.Interaction, member: discord.Member, role: discord.Role):
@@ -63,7 +65,8 @@ class Admin(commands.Cog):
         await interaction.response.send_message(text, ephemeral=True)
 
 
-    @app_commands.command(name="give_xp", description="Начислить или забрать опыт")
+    @app_commands.rename(member="участник", amount="количество")
+    @app_commands.command(name="выдать_опыт", description="Начислить или забрать опыт")
     @app_commands.guild_only()
     @app_commands.default_permissions(administrator=True)
     async def give_xp(self, interaction: discord.Interaction, member: discord.Member,

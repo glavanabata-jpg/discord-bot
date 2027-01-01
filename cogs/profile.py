@@ -1,5 +1,4 @@
 import asyncio
-import time
 
 import discord
 from discord import app_commands
@@ -42,22 +41,22 @@ def collect(member: discord.Member) -> dict:
     }
 
 
-class Profile(commands.Cog):
-    @app_commands.command(name="profile", description="Профиль участника")
-    @app_commands.guild_only()
-    async def profile(self, interaction: discord.Interaction, member: discord.Member = None):
-        member = member or interaction.user
-        started = time.monotonic()
-        await interaction.response.defer()
-        avatar = await member.display_avatar.replace(size=512, static_format="png").read()
-        downloaded = time.monotonic()
-        image = await asyncio.to_thread(draw_profile, collect(member), avatar)
-        drawn = time.monotonic()
-        await interaction.followup.send(file=discord.File(image, "profile.jpg"))
-        print(f"/profile: аватар {downloaded - started:.1f} с, рисование {drawn - downloaded:.1f} с, "
-              f"отправка {time.monotonic() - drawn:.1f} с", flush=True)
+async def render(member: discord.Member) -> discord.File:
+    """Готовая картинка профиля."""
+    avatar = await member.display_avatar.replace(size=512, static_format="png").read()
+    image = await asyncio.to_thread(draw_profile, collect(member), avatar)
+    return discord.File(image, "profile.jpg")
 
-    @app_commands.command(name="rep", description="Поставить участнику оценку от 1 до 5")
+
+class Profile(commands.Cog):
+    @app_commands.command(name="профиль", description="Профиль участника")
+    @app_commands.guild_only()
+    async def profile(self, interaction: discord.Interaction):
+        await interaction.response.defer()
+        await interaction.followup.send(file=await render(interaction.user))
+
+    @app_commands.rename(member="участник", stars="оценка")
+    @app_commands.command(name="репутация", description="Поставить участнику оценку от 1 до 5")
     @app_commands.guild_only()
     async def rep(self, interaction: discord.Interaction, member: discord.Member,
                   stars: app_commands.Range[int, 1, 5]):

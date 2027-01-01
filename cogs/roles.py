@@ -36,7 +36,7 @@ def role_card():
 
 
 class Roles(commands.Cog):
-    @app_commands.command(name="roles_panel", description="Отправить панель выбора ролей")
+    @app_commands.command(name="панель_ролей", description="Отправить панель выбора ролей")
     @app_commands.default_permissions(administrator=True)
     async def roles_panel(self, interaction: discord.Interaction):
         view, file = role_card()

@@ -54,7 +54,11 @@ def activity(guild: int, user: int, kind: str):
     value = _db.count(guild, user, kind)
     config = load("config.json")["economy"]
     # опыт для уровня: за засчитанное сообщение и за минуту в голосовом
-    _db.add_stat(guild, user, "xp", 5 if kind == "messages" else 2)
+    points = 5 if kind == "messages" else 2
+    _db.add_stat(guild, user, "xp", points)
+    clan = _db.clan_of(guild, user)
+    if clan:  # активность участника идёт в счёт клана
+        _db.add_clan_points(clan[0], points)
     if kind == "voice":
         _db.add_stat(guild, user, "voice")
     if kind == "voice" and value % config["voice_minutes_per_reward"] == 0:

@@ -214,3 +214,37 @@ def delete_clan(clan):
     with db:
         db.execute("DELETE FROM clan_members WHERE clan=?", (clan,))
         db.execute("DELETE FROM clans WHERE id=?", (clan,))
+        # номер удалённого клана может достаться новому, поэтому очки стираются
+        db.execute("DELETE FROM clan_points WHERE clan=?", (clan,))
+
+
+db.executescript("""
+CREATE TABLE IF NOT EXISTS clan_points(clan INTEGER PRIMARY KEY, points INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS boards(channel INTEGER PRIMARY KEY, message INTEGER);
+""")
+
+
+def add_clan_points(clan, points):
+    with db:
+        db.execute("INSERT OR IGNORE INTO clan_points(clan) VALUES(?)", (clan,))
+        db.execute("UPDATE clan_points SET points=points+? WHERE clan=?", (points, clan))
+
+
+def top_members(guild):
+    return db.execute("SELECT user, xp FROM stats WHERE guild=? AND xp>0 ORDER BY xp DESC", (guild,)).fetchall()
+
+
+def top_clans(guild, limit):
+    return db.execute("SELECT c.id, c.name, c.role, COALESCE(p.points, 0) AS total FROM clans c "
+                      "LEFT JOIN clan_points p ON p.clan=c.id WHERE c.guild=? ORDER BY total DESC, c.id LIMIT ?",
+                      (guild, limit)).fetchall()
+
+
+def board_message(channel):
+    row = db.execute("SELECT message FROM boards WHERE channel=?", (channel,)).fetchone()
+    return row[0] if row else 0
+
+
+def set_board_message(channel, message):
+    with db:
+        db.execute("INSERT OR REPLACE INTO boards VALUES(?,?)", (channel, message))

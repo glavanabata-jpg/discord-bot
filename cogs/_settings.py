@@ -4,8 +4,6 @@
 """
 import json
 
-import discord
-
 from cogs._db import db
 
 db.execute("CREATE TABLE IF NOT EXISTS settings(file TEXT, path TEXT, value TEXT, PRIMARY KEY(file, path))")

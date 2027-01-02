@@ -6,6 +6,9 @@ from cogs._style import BASE_DIR
 
 (BASE_DIR / "data").mkdir(exist_ok=True)
 db = sqlite3.connect(BASE_DIR / "data" / "bot.db")
+# WAL: запись не ждёт диск после каждого сообщения, данные при перезапуске бота не теряются
+db.execute("PRAGMA journal_mode=WAL")
+db.execute("PRAGMA synchronous=NORMAL")
 db.executescript("""
 CREATE TABLE IF NOT EXISTS balance(
   guild INTEGER, user INTEGER, currency TEXT, amount INTEGER NOT NULL DEFAULT 0,
@@ -14,6 +17,24 @@ CREATE TABLE IF NOT EXISTS daily(
   guild INTEGER, user INTEGER, day TEXT,
   messages INTEGER NOT NULL DEFAULT 0, voice INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY(guild, user, day));
+CREATE TABLE IF NOT EXISTS events(
+  guild INTEGER, user INTEGER, day TEXT, kind TEXT, target INTEGER,
+  PRIMARY KEY(guild, user, day, kind, target));
+CREATE TABLE IF NOT EXISTS stats(
+  guild INTEGER, user INTEGER, xp INTEGER NOT NULL DEFAULT 0,
+  messages INTEGER NOT NULL DEFAULT 0, voice INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(guild, user));
+CREATE TABLE IF NOT EXISTS rep(
+  guild INTEGER, target INTEGER, rater INTEGER, stars INTEGER,
+  PRIMARY KEY(guild, target, rater));
+CREATE TABLE IF NOT EXISTS sales(id INTEGER PRIMARY KEY, guild INTEGER, user INTEGER, product TEXT);
+CREATE TABLE IF NOT EXISTS rooms(guild INTEGER, user INTEGER, channel INTEGER, PRIMARY KEY(guild, user));
+CREATE TABLE IF NOT EXISTS clans(id INTEGER PRIMARY KEY, guild INTEGER, name TEXT, leader INTEGER, role INTEGER);
+CREATE TABLE IF NOT EXISTS clan_members(guild INTEGER, user INTEGER, clan INTEGER, PRIMARY KEY(guild, user));
+CREATE TABLE IF NOT EXISTS clan_points(clan INTEGER PRIMARY KEY, points INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS sales_product ON sales(guild, product);
+CREATE INDEX IF NOT EXISTS sales_user ON sales(guild, user);
+CREATE INDEX IF NOT EXISTS stats_xp ON stats(guild, xp);
 """)
 
 CURRENCIES = ("MUTE-COIN", "GOLD COIN")
@@ -63,12 +84,6 @@ def count(guild, user, kind):
     return progress(guild, user)[kind]
 
 
-db.executescript("""
-CREATE TABLE IF NOT EXISTS sales(id INTEGER PRIMARY KEY, guild INTEGER, user INTEGER, product TEXT);
-CREATE TABLE IF NOT EXISTS rooms(guild INTEGER, user INTEGER, channel INTEGER, PRIMARY KEY(guild, user));
-""")
-
-
 def sold(guild, product):
     return db.execute("SELECT COUNT(*) FROM sales WHERE guild=? AND product=?", (guild, product)).fetchone()[0]
 
@@ -91,17 +106,6 @@ def room(guild, user):
 def set_room(guild, user, channel):
     with db:
         db.execute("INSERT OR REPLACE INTO rooms VALUES(?,?,?)", (guild, user, channel))
-
-
-db.executescript("""
-CREATE TABLE IF NOT EXISTS stats(
-  guild INTEGER, user INTEGER, xp INTEGER NOT NULL DEFAULT 0,
-  messages INTEGER NOT NULL DEFAULT 0, voice INTEGER NOT NULL DEFAULT 0,
-  PRIMARY KEY(guild, user));
-CREATE TABLE IF NOT EXISTS rep(
-  guild INTEGER, target INTEGER, rater INTEGER, stars INTEGER,
-  PRIMARY KEY(guild, target, rater));
-""")
 
 
 def add_stat(guild, user, kind, amount=1):
@@ -139,11 +143,6 @@ def reputation(guild, user):
 
 
 # задания-события: каждое сообщение или участник засчитывается один раз в день
-db.execute("CREATE TABLE IF NOT EXISTS events("
-           "guild INTEGER, user INTEGER, day TEXT, kind TEXT, target INTEGER, "
-           "PRIMARY KEY(guild, user, day, kind, target))")
-
-
 def add_event(guild, user, kind, target):
     """Новое значение счётчика или None, если это уже засчитано."""
     day = today()
@@ -165,12 +164,6 @@ def until_reset():
     midnight = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
     minutes = int((midnight - now).total_seconds()) // 60
     return f"{minutes // 60} ч {minutes % 60} мин"
-
-
-db.executescript("""
-CREATE TABLE IF NOT EXISTS clans(id INTEGER PRIMARY KEY, guild INTEGER, name TEXT, leader INTEGER, role INTEGER);
-CREATE TABLE IF NOT EXISTS clan_members(guild INTEGER, user INTEGER, clan INTEGER, PRIMARY KEY(guild, user));
-""")
 
 
 def clan_of(guild, user):
@@ -218,12 +211,6 @@ def delete_clan(clan):
         db.execute("DELETE FROM clan_points WHERE clan=?", (clan,))
 
 
-db.executescript("""
-CREATE TABLE IF NOT EXISTS clan_points(clan INTEGER PRIMARY KEY, points INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS boards(channel INTEGER PRIMARY KEY, message INTEGER);
-""")
-
-
 def add_clan_points(clan, points):
     with db:
         db.execute("INSERT OR IGNORE INTO clan_points(clan) VALUES(?)", (clan,))
@@ -238,13 +225,3 @@ def top_clans(guild, limit):
     return db.execute("SELECT c.id, c.name, c.role, COALESCE(p.points, 0) AS total FROM clans c "
                       "LEFT JOIN clan_points p ON p.clan=c.id WHERE c.guild=? ORDER BY total DESC, c.id LIMIT ?",
                       (guild, limit)).fetchall()
-
-
-def board_message(channel):
-    row = db.execute("SELECT message FROM boards WHERE channel=?", (channel,)).fetchone()
-    return row[0] if row else 0
-
-
-def set_board_message(channel, message):
-    with db:
-        db.execute("INSERT OR REPLACE INTO boards VALUES(?,?)", (channel, message))

@@ -37,11 +37,12 @@ def unlock(guild, user):
     have = {r[0] for r in _db.db.execute("SELECT key FROM achievements WHERE guild=? AND user=?", (guild, user))}
     result = []
     for item in load("achievements.json"):
-        value = _value(item["kind"], guild, user)
         done = item["key"] in have
+        # прогресс полученных ачивок не пересчитывается: он всегда равен цели
+        value = item["goal"] if done else _value(item["kind"], guild, user)
         if not done and value >= item["goal"]:
             with _db.db:
                 _db.db.execute("INSERT OR IGNORE INTO achievements VALUES(?,?,?)", (guild, user, item["key"]))
             done = True
-        result.append((item, item["goal"] if done else min(value, item["goal"]), done))
+        result.append((item, min(value, item["goal"]), done))
     return result
